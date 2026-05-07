@@ -1,0 +1,266 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model ActivityLog {
+  id           String       @id
+  userId       String
+  activityType ActivityType
+  referenceId  String
+  createdAt    DateTime     @default(now())
+  User         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  Comment      Comment[]
+  Reaction     Reaction[]
+}
+
+model AvatarAsset {
+  id              String        @id
+  name            String
+  imageUrl        String
+  unlockCondition String?
+  UserProfile     UserProfile[]
+}
+
+model Character {
+  id             String           @id
+  name           String
+  nativeName     String?
+  description    String?
+  imageUrl       String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime
+  MediaCharacter MediaCharacter[]
+}
+
+model Comment {
+  id            String       @id
+  userId        String
+  targetId      String
+  reviewId      String?
+  parentId      String?
+  activityLogId String?
+  content       String
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime
+  ActivityLog   ActivityLog? @relation(fields: [activityLogId], references: [id])
+  Comment       Comment?     @relation("CommentToComment", fields: [parentId], references: [id])
+  other_Comment Comment[]    @relation("CommentToComment")
+  Review        Review?      @relation(fields: [reviewId], references: [id])
+  User          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  Reaction      Reaction[]
+}
+
+model Creator {
+  id           String         @id
+  name         String
+  nativeName   String?
+  description  String?
+  imageUrl     String?
+  isStudio     Boolean        @default(false)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime
+  MediaCreator MediaCreator[]
+}
+
+model ExternalSync {
+  id             String       @id
+  userId         String
+  provider       SyncProvider
+  externalUserId String
+  autoSync       Boolean      @default(false)
+  lastSyncAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime
+  User           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+}
+
+model Genre {
+  id    String  @id
+  name  String  @unique
+  Media Media[]
+}
+
+model LibraryEntry {
+  id         String      @id
+  userId     String
+  mediaId    String
+  status     EntryStatus
+  progress   Int         @default(0)
+  score      Float?
+  isPrivate  Boolean     @default(false)
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime
+  Media      Media       @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  User       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Media {
+  id             String           @id
+  titleRomaji    String
+  titleEnglish   String?
+  description    String
+  format         MediaFormat
+  status         MediaStatus
+  coverImage     String
+  bannerImage    String?
+  dominantColor  String?
+  averageScore   Float?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime
+  chapters       Int?
+  episodes       Int?
+  volumes        Int?
+  LibraryEntry   LibraryEntry[]
+  MediaCharacter MediaCharacter[]
+  MediaCreator   MediaCreator[]
+  Review         Review[]
+  Genre          Genre[]
+}
+
+model MediaCharacter {
+  id          String        @id
+  mediaId     String
+  characterId String
+  role        CharacterRole @default(MAIN)
+  Character   Character     @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  Media       Media         @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([mediaId, characterId])
+}
+
+model MediaCreator {
+  id        String  @id
+  mediaId   String
+  creatorId String
+  role      String
+  Creator   Creator @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  Media     Media   @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([mediaId, creatorId, role])
+}
+
+model Reaction {
+  id            String       @id
+  userId        String
+  targetId      String
+  reactionType  String
+  reviewId      String?
+  commentId     String?
+  activityLogId String?
+  createdAt     DateTime     @default(now())
+  ActivityLog   ActivityLog? @relation(fields: [activityLogId], references: [id])
+  Comment       Comment?     @relation(fields: [commentId], references: [id])
+  Review        Review?      @relation(fields: [reviewId], references: [id])
+  User          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id               String     @id
+  userId           String
+  mediaId          String
+  content          String
+  containsSpoilers Boolean    @default(false)
+  upvotes          Int        @default(0)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime
+  Comment          Comment[]
+  Reaction         Reaction[]
+  Media            Media      @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  User             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ThemePalette {
+  id             String        @id
+  name           String
+  primaryColor   String
+  secondaryColor String
+  accentColor    String
+  UserProfile    UserProfile[]
+}
+
+model User {
+  id           String         @id
+  username     String         @unique
+  email        String         @unique
+  passwordHash String
+  role         UserRole       @default(USER)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime
+  ActivityLog  ActivityLog[]
+  Comment      Comment[]
+  ExternalSync ExternalSync[]
+  LibraryEntry LibraryEntry[]
+  Reaction     Reaction[]
+  Review       Review[]
+  UserProfile  UserProfile?
+}
+
+model UserProfile {
+  id               String        @id
+  userId           String        @unique
+  bio              String?
+  bannerImage      String?
+  activeThemeColor String?
+  themePaletteId   String?
+  activeAvatarId   String?
+  AvatarAsset      AvatarAsset?  @relation(fields: [activeAvatarId], references: [id])
+  ThemePalette     ThemePalette? @relation(fields: [themePaletteId], references: [id])
+  User             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum ActivityType {
+  STATUS_UPDATE
+  PROGRESS_UPDATE
+  REVIEW_CREATED
+}
+
+enum CharacterRole {
+  MAIN
+  SUPPORTING
+  BACKGROUND
+}
+
+enum EntryStatus {
+  CURRENT
+  COMPLETED
+  ON_HOLD
+  DROPPED
+  PLANNING
+}
+
+enum MediaFormat {
+  TV
+  MOVIE
+  MANGA
+  NOVEL
+  MANHWA
+  WEBTOON
+}
+
+enum MediaStatus {
+  RELEASING
+  FINISHED
+  HIATUS
+  CANCELLED
+}
+
+enum SyncProvider {
+  MYANIMELIST
+  ANILIST
+  KITSU
+}
+
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+}
